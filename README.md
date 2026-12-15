@@ -1,8 +1,10 @@
 # MUSE AI Creative Studio
 
-MUSE is a chat-based workspace for creating and revising images. Start with a description or a photo, choose exactly which version to edit, then drag a slider to see what changed.
+MUSE is a local web app for creating and editing images in a chat. A creator can turn a product brief into a first draft, select a specific image for revision and compare the two versions before downloading one.
 
-[Quick start](#quick-start) · [Screenshots](#screenshots) · [AI configuration](#ai-configuration) · [Testing](#testing) · [One-page write-up](Muse-Writeup.pdf)
+Built by **Akshaya R** for the **GoStudio.ai Product Engineering Intern assignment**.
+
+[Quick start](#quick-start) · [Screenshots](#screenshots) · [AI configuration](#ai-configuration) · [How it works](#how-it-works) · [Testing](#testing) · [One-page write-up](Muse-Writeup.pdf)
 
 ## Version 1
 
@@ -22,13 +24,27 @@ MUSE is a chat-based workspace for creating and revising images. Start with a de
 
 ## Screenshots
 
-These screenshots show the actual interface in **Local preview**. The sample artwork comes from [three built-in SVG illustrations](public/art.js). No AI service was called to produce these examples.
+### A lavender perfume campaign
 
-![MUSE desktop workspace with the prompt box, recent chats and three illustrated starters](docs/screenshots/studio.jpg)
+These three screenshots follow a real session with **Cloudflare Workers AI** and **FLUX.2 Klein 4B**.
 
-### From first draft to final choice
+**1. Start a brief.** Open a new chat, describe the product and choose an aspect ratio. The paperclip lets you attach a reference photo. The sidebar keeps earlier briefs within reach.
 
-Imagine preparing a perfume ad. You have several drafts and want to change the background of the first one. Select **Edit** on that draft. The reference thumbnail lets you check your choice before sending the instruction. **Compare** then helps you spot unintended changes to the bottle or label.
+![MUSE desktop workspace in Workers AI mode with a prompt box, attachment control, aspect ratio selector and recent chats](docs/screenshots/workers-workspace.webp)
+
+**2. Review the result in context.** The prompt “perfume should be lavender” appears above the image. The label **Image created · FLUX.2** identifies this as a fresh generation. To revise a specific image, select **Edit** beneath it before sending the next instruction.
+
+![Workers AI conversation showing the lavender perfume prompt and the image returned by FLUX.2](docs/screenshots/workers-generation.webp)
+
+**3. Inspect the full image.** Click the result to see the whole composition. Here the bottle is centred, the lavender sprigs frame its base and the background fades from cream to violet. Close the viewer to download the image or continue editing.
+
+![Full image viewer showing a translucent lavender perfume bottle and lavender sprigs on a softly lit surface](docs/screenshots/workers-full-image.webp)
+
+### Comparing and finding drafts
+
+When a client asks for a different background, the bottle shape and label should stay consistent. Select **Edit** on the preferred draft, check the thumbnail above the composer and describe the change. Use **Compare** to catch any unintended changes before exporting.
+
+The examples below use **Local preview** with [built-in illustrations](public/art.js). They demonstrate the controls without consuming AI credits.
 
 | Compare two versions | Find earlier work |
 | --- | --- |
@@ -41,6 +57,14 @@ Imagine preparing a perfume ad. You have several drafts and want to change the b
 <p align="center"><img src="docs/screenshots/mobile.jpg" width="320" alt="Mobile MUSE thread with a perfume bottle selected as the reference for the next edit"></p>
 
 </details>
+
+## Which mode should I use?
+
+| Mode | What you can try | What you need |
+| --- | --- | --- |
+| Local preview | Explore the layout, remix sample colours, compare versions and reopen chats | Node.js and npm |
+| Workers AI | Generate an image, upload a reference or edit a selected result | Cloudflare account ID and Workers AI token |
+| fal Agent SDK | Test the agent workflow, including questions, approvals and media requests | A fal key with the AGENT preset. Live access is pending verification. |
 
 ## Quick start
 
@@ -98,6 +122,15 @@ This path uses `@fal-ai/client` to create a response, poll its status, present q
 
 ## How it works
 
+MUSE uses a vanilla JavaScript frontend and an Express server. The browser communicates with the local server, which holds the provider credentials. Only one provider is active at a time.
+
+1. **Open the studio.** The browser calls `GET /api/config` to choose the controls for the configured mode. Missing credentials activate the sample preview.
+2. **Choose a reference.** An upload goes to `POST /api/upload`. Selecting **Edit** instead reuses an existing result. Both paths show the chosen image above the prompt.
+3. **Submit the request.** The browser sends the prompt and optional reference to `POST /api/task`. Cloudflare returns an image directly. In fal mode, the server creates an SDK response and the browser polls for updates, pausing when the agent needs an answer.
+4. **Keep the result.** The browser saves the conversation and media references locally. Each new image gets its own result card, so earlier drafts remain available for comparison.
+
+### Code map
+
 | Component | Responsibility |
 | --- | --- |
 | [Browser interface](public/index.html) and [CSS](public/style.css) | Responsive workspace, prompt controls, gallery and comparison dialog |
@@ -110,6 +143,8 @@ This path uses `@fal-ai/client` to create a response, poll its status, present q
 
 ## Testing
 
+### Automated checks
+
 ```sh
 npm test
 ```
@@ -119,7 +154,16 @@ Both tests simulate provider responses and require no credentials.
 - [Cloudflare test](cloudflare.test.js) checks generation, reference editing, duplicate request handling and quota errors.
 - [fal SDK test](agent.test.js) checks response creation, a pending approval, result extraction and editing by artifact ID.
 
-Manual testing on Windows covered live Cloudflare image generation, editing, comparison, downloads and reopening chats after refresh.
+### Manual checks on Windows
+
+| Action | Observed result |
+| --- | --- |
+| Submit a description in Workers AI mode | A generated image appears inside the conversation. |
+| Select **Edit**, change the prompt and send | The revision appears as a new result and **Compare** becomes available. |
+| Drag the comparison slider | The original and revision are revealed in the same frame. |
+| Download and refresh | The file saves locally and the conversation can be reopened. |
+
+The fal test uses simulated responses. The [one-page write-up](Muse-Writeup.pdf) explains the scope, trade-offs and remaining access issue.
 
 ## Troubleshooting
 
