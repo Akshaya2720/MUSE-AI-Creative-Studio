@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Muse — Creative studio</title>
     <link rel="stylesheet" href="style.css" />
-    <script src="/icons.js"></script>
   </head>
   <body class="locked">
     <div id="gate">
@@ -24,7 +23,7 @@
           required
           maxlength="256"
         />
-        <button disabled>Sign in <i data-lucide="arrow-right"></i></button>
+        <button disabled>Sign in <svg aria-hidden="true"><use href="/muse-icons.svg#arrow-right"></use></svg></button>
         <div role="alert" id="notice">Checking session…</div>
       </form>
     </div>
@@ -35,20 +34,20 @@
           id="closeNav"
           aria-label="Close sidebar"
         >
-          <i data-lucide="x"></i>
+          <svg aria-hidden="true"><use href="/muse-icons.svg#x"></use></svg>
         </button>
       </div>
-      <button id="new"><i data-lucide="plus"></i>New chat</button>
-      <button id="gallery"><i data-lucide="images"></i>Creations</button>
+      <button id="new"><svg aria-hidden="true"><use href="/muse-icons.svg#plus"></use></svg>New chat</button>
+      <button id="gallery"><svg aria-hidden="true"><use href="/muse-icons.svg#images"></use></svg>Creations</button>
       <h4>Recent chats</h4>
       <nav></nav>
-      <button id="help"><i data-lucide="circle-help"></i>Studio guide</button>
-      <button id="logout"><i data-lucide="log-out"></i>Sign out</button>
+      <button id="help"><svg aria-hidden="true"><use href="/muse-icons.svg#circle-help"></use></svg>Studio guide</button>
+      <button id="logout"><svg aria-hidden="true"><use href="/muse-icons.svg#log-out"></use></svg>Sign out</button>
     </aside>
     <main>
       <header>
         <button id="toggle" aria-label="Toggle sidebar">
-          <i data-lucide="panel-left"></i></button
+          <svg aria-hidden="true"><use href="/muse-icons.svg#panel-left"></use></svg></button
         ><span id="title">Creative studio</span
         ><button id="mode">Connecting…</button>
       </header>
@@ -61,7 +60,7 @@
         <div id="slot"></div>
         <div class="row">
           <strong>Start with inspiration</strong
-          ><button id="shuffle"><i data-lucide="shuffle"></i>Shuffle</button>
+          ><button id="shuffle"><svg aria-hidden="true"><use href="/muse-icons.svg#shuffle"></use></svg>Shuffle</button>
         </div>
         <div id="samples"></div>
       </section>
@@ -83,18 +82,16 @@
             title="Add reference"
             id="add"
           >
-            <i data-lucide="paperclip"></i>
+            <svg aria-hidden="true"><use href="/muse-icons.svg#paperclip"></use></svg>
           </button>
           <label
-            ><i data-lucide="image"></i
-            ><select aria-label="Output" id="kind">
+            ><svg aria-hidden="true"><use href="/muse-icons.svg#image"></use></svg><select aria-label="Output" id="kind">
               <option>Image</option>
               <option>Video</option>
             </select></label
           >
           <label
-            ><i data-lucide="proportions"></i
-            ><select aria-label="Aspect ratio" id="ratio">
+            ><svg aria-hidden="true"><use href="/muse-icons.svg#proportions"></use></svg><select aria-label="Aspect ratio" id="ratio">
               <option>Auto</option>
               <option>1:1</option>
               <option>4:5</option>
@@ -103,16 +100,17 @@
             </select></label
           >
           <button id="send" aria-label="Send">
-            <i data-lucide="arrow-up"></i>
+            <svg aria-hidden="true"><use href="/muse-icons.svg#arrow-up"></use></svg>
           </button>
         </div>
       </form>
     </main>
     <dialog>
-      <button aria-label="Close" id="close"><i data-lucide="x"></i></button>
+      <button aria-label="Close" id="close"><svg aria-hidden="true"><use href="/muse-icons.svg#x"></use></svg></button>
       <article></article>
     </dialog>
     <div role="status" id="toast" hidden></div>
-    <script type="module" src="login.js"></script>
+    <template id="sample-arrow"><svg aria-hidden="true"><use href="/muse-icons.svg#arrow-up-right"></use></svg></template>
+    <script type="module" src="/login.js"></script>
   </body>
 </html>

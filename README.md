@@ -85,7 +85,7 @@ Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Find the login ID and gener
 
 ## Deploy on Vercel
 
-1. [Import this repository](https://vercel.com/new) from GitHub. Use the repository root, **Express** framework and default output settings. The build copies Lucide into the public folder. Vercel runs the default Express export in `server.js`. GitHub Pages cannot run the API.
+1. [Import this repository](https://vercel.com/new) from GitHub. Use the repository root, **Express** framework and default output settings. The public folder includes the generated SVG icons. Vercel runs the default Express export in `server.js`. GitHub Pages cannot run the API.
 2. In **Environment Variables**, add the five values below for Production. Keep secrets out of Git, frontend code, screenshots and demo recordings. Use only trusted branches with these values.
 3. Click **Deploy**. If variables change later, redeploy. Open the production URL in a private window. Verify that the Muse login appears without requiring a Vercel account.
 4. Sign in and check for **Workers AI**. Run the perfume example below, edit it, download the result and sign out. A successful generation confirms that the API token works. Share only the production link, login ID and studio password privately with the reviewer.

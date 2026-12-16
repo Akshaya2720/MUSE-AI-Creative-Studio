@@ -1,6 +1,5 @@
 import { art } from "./art.js";
-const $ = (s) => document.querySelector(s),
-  icons = () => lucide.createIcons();
+const $ = (s) => document.querySelector(s);
 const el = (tag, text, cls) => {
   const e = document.createElement(tag);
   if (text) e.textContent = text;
@@ -144,15 +143,13 @@ function samples() {
     });
     const img = el("img"),
       span = el("span", name),
-      arrow = el("i");
-    arrow.dataset.lucide = "arrow-up-right";
+      arrow = $("#sample-arrow").content.cloneNode(true);
     img.src = art(k, offset * 35);
     img.alt = "";
     span.append(arrow);
     b.append(img, span);
     $("#samples").append(b);
   }
-  icons();
 }
 $("#shuffle").onclick = () => {
   offset = (offset + 1) % 3;

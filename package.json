@@ -7,7 +7,7 @@
     "test": "node --test",
     "start": "node --env-file-if-exists=.env server.js",
     "setup": "node setup.js",
-    "build": "node -e \"require('node:fs').copyFileSync('node_modules/lucide/dist/umd/lucide.min.js','public/icons.js')\""
+    "build": "node build-icons.cjs"
   },
   "keywords": [],
   "author": "",

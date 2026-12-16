@@ -3,7 +3,6 @@ const form = document.querySelector("#login"),
   notice = document.querySelector("#notice"),
   submit = form.querySelector("button");
 document.querySelector("#landscape").src = art(0);
-lucide.createIcons();
 export let config;
 const channel =
   typeof BroadcastChannel === "function"
@@ -11,16 +10,15 @@ const channel =
     : null;
 if (channel) channel.onmessage = () => location.reload();
 async function session(path, body) {
-  const r = await fetch(
-    "/api/" + path,
-    body
-      ? {
-          method: "POST",
-          headers: { "X-Muse": "1", "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }
-      : { cache: "no-store" },
-  );
+  const r = await fetch("/api/" + path, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+    ...(body && {
+      method: "POST",
+      headers: { "X-Muse": "1", "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  });
   if (path === "config" && r.status === 401) return null;
   const data = await r.json().catch(() => {
     throw Error("Studio unavailable. Reload to retry.");
@@ -37,7 +35,7 @@ async function start() {
     }
     notice.textContent = "";
   } catch (e) {
-    notice.textContent = e.message;
+    notice.textContent = e.name === "TimeoutError" ? "Connection timed out. Try signing in again." : e.message;
   }
   submit.disabled = false;
 }
@@ -54,7 +52,7 @@ form.onsubmit = async (e) => {
     await start();
     if (!config) notice.textContent = "Enable cookies to sign in.";
   } catch (e) {
-    notice.textContent = e.message;
+    notice.textContent = e.name === "TimeoutError" ? "Connection timed out. Try signing in again." : e.message;
   } finally {
     submit.disabled = false;
   }

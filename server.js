@@ -29,11 +29,6 @@ app.use((req, res, next) => {
 });
 app.use(express.static("public"));
 app.get("/", (_, res) => res.redirect("/index.html"));
-app.get("/icons.js", (_, res) =>
-  res.sendFile("node_modules/lucide/dist/umd/lucide.min.js", {
-    root: process.cwd(),
-  }),
-);
 protect(app);
 app.get("/api/config", (_, res) => res.json({ live, cloud }));
 app.use("/api", (req, res, next) => {
