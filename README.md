@@ -1,14 +1,15 @@
 # MUSE AI Creative Studio
 
-MUSE is a local web app for creating and editing images in a chat. A creator can turn a product brief into a first draft, select a specific image for revision and compare the two versions before downloading one.
+MUSE is a login-protected web app for creating and editing images in a chat. A creator can turn a product brief into a first draft, select a specific image for revision and compare the two versions before downloading one.
 
 Built by **Akshaya R** for the **GoStudio.ai Product Engineering Intern assignment**.
 
-[Quick start](#quick-start) · [Screenshots](#screenshots) · [AI configuration](#ai-configuration) · [How it works](#how-it-works) · [Testing](#testing) · [One-page write-up](Muse-Writeup.pdf)
+[Deploy on Vercel](#deploy-on-vercel) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [AI configuration](#ai-configuration) · [How it works](#how-it-works) · [Testing](#testing) · [One-page write-up](Muse-Writeup.pdf)
 
 ## Version 1
 
-- **Create** an image from a prompt or attach a JPG, PNG or WebP file up to 10 MB.
+- **Sign in** with the private reviewer account and sign out from the sidebar.
+- **Create** an image from a prompt or attach a JPG, PNG or WebP file up to 3 MB.
 - **Revise** any result by selecting **Edit**. A thumbnail above the prompt shows which version will be sent.
 - **Compare** the original and the revision in one frame, then download the version you prefer.
 - **Return** to a conversation from **Recent chats** or find a result visually in **Creations**.
@@ -23,6 +24,8 @@ Built by **Akshaya R** for the **GoStudio.ai Product Engineering Intern assignme
 4. **Add optional sync.** Let users pick up a project on another device without moving files manually.
 
 ## Screenshots
+
+![Muse sign-in page with a sunset illustration and reviewer credentials form](docs/screenshots/login.jpg)
 
 ### A lavender perfume campaign
 
@@ -74,19 +77,34 @@ Install [Node.js](https://nodejs.org/) 22.22 or newer and Git. From a terminal, 
 git clone https://github.com/Akshaya2720/MUSE-AI-Creative-Studio.git
 cd MUSE-AI-Creative-Studio
 npm ci
+npm run setup
 npm start
 ```
 
-Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Without credentials, MUSE starts in **Local preview**. Choose **Product photography**, send the prompt, select **Remix colours**, send again and open **Compare**. This exercises the interface without a provider account.
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Find the login ID and generated password in the local `.env` file. The setup command fills missing values and preserves existing provider keys. Without provider keys, the studio uses sample illustrations. Choose **Product photography**, send the prompt, select **Remix colours**, send again and open **Compare**.
+
+## Deploy on Vercel
+
+1. [Import this repository](https://vercel.com/new) from GitHub. Use the repository root, **Express** framework and default output settings. The build copies Lucide into the public folder. Vercel runs the default Express export in `server.js`. GitHub Pages cannot run the API.
+2. In **Environment Variables**, add the five values below for Production. Keep secrets out of Git, frontend code, screenshots and demo recordings. Use only trusted branches with these values.
+3. Click **Deploy**. If variables change later, redeploy. Open the production URL in a private window. Verify that the Muse login appears without requiring a Vercel account.
+4. Sign in and check for **Workers AI**. Run the perfume example below, edit it, download the result and sign out. A successful generation confirms that the API token works. Share only the production link, login ID and studio password privately with the reviewer.
+
+| Variable | Production value |
+| --- | --- |
+| `MUSE_USER` | A shared reviewer ID, such as `reviewer` |
+| `MUSE_PASSWORD` | Use the random password from setup or generate a unique one in a password manager. Minimum 16 characters. |
+| `MUSE_PROVIDER` | `cloudflare` |
+| `CLOUDFLARE_ACCOUNT_ID` | Your account ID |
+| `CLOUDFLARE_API_TOKEN` | A dedicated Workers AI token |
+
+**Access and cost.** Missing login credentials block access. One shared account is intended for a private review. There is no registration, checkout or per-user billing. Signed HTTP-only cookies expire after eight hours. Sign-out clears the browser cookie. Change the password and redeploy to invalidate outstanding sessions on the new deployment. Disable old deployments or revoke the provider token after review. Request limits allow six generation attempts and ten login attempts per minute per IP on a warm instance. Multiple instances have independent limits. Use a shared quota store and individual accounts before opening to a larger audience.
+
+[Workers Free](https://developers.cloudflare.com/workers-ai/platform/pricing/) shares 10,000 neurons per day across the account. The allowance resets at 00:00 UTC (05:30 IST). Requests fail when exhausted. Paid plans can incur overages. Check [Vercel Hobby limits](https://vercel.com/docs/plans/hobby) separately.
 
 ## AI configuration
 
-Stop the server with **Ctrl+C**. Copy [.env.example](.env.example) to `.env` once, then edit the copy.
-
-| Terminal | Command |
-| --- | --- |
-| Windows PowerShell | `Copy-Item .env.example .env` |
-| macOS or Linux | `cp .env.example .env` |
+For local changes, stop the server with **Ctrl+C**, edit the private `.env` created by setup and restart. On Vercel use the project environment settings.
 
 ### Cloudflare Workers AI
 
@@ -122,9 +140,9 @@ This path uses `@fal-ai/client` to create a response, poll its status, present q
 
 ## How it works
 
-MUSE uses a vanilla JavaScript frontend and an Express server. The browser communicates with the local server, which holds the provider credentials. Only one provider is active at a time.
+MUSE uses a vanilla JavaScript frontend and an Express server. The browser communicates with the Express server, which holds the provider credentials. Only one provider is active at a time.
 
-1. **Open the studio.** The browser calls `GET /api/config` to choose the controls for the configured mode. Missing credentials activate the sample preview.
+1. **Open the studio.** After sign-in, the browser calls `GET /api/config` to choose the controls for the configured mode. Missing credentials activate the sample preview.
 2. **Choose a reference.** An upload goes to `POST /api/upload`. Selecting **Edit** instead reuses an existing result. Both paths show the chosen image above the prompt.
 3. **Submit the request.** The browser sends the prompt and optional reference to `POST /api/task`. Cloudflare returns an image directly. In fal mode, the server creates an SDK response and the browser polls for updates, pausing when the agent needs an answer.
 4. **Keep the result.** The browser saves the conversation and media references locally. Each new image gets its own result card, so earlier drafts remain available for comparison.
@@ -133,13 +151,16 @@ MUSE uses a vanilla JavaScript frontend and an Express server. The browser commu
 
 | Component | Responsibility |
 | --- | --- |
+| [Sign-in](auth.js) and [session UI](public/login.js) | Protect all provider routes and manage the reviewer session |
 | [Browser interface](public/index.html) and [CSS](public/style.css) | Responsive workspace, prompt controls, gallery and comparison dialog |
-| [Client JavaScript](public/app.js) | Tracks the selected reference, displays results and stores chat history in browser local storage |
+| [Client JavaScript](public/app.js) | Tracks the selected reference, displays results and stores chat history in IndexedDB |
 | [Node.js and Express server](server.js) | Keeps credentials on the server, handles uploads and routes requests to the configured provider |
-| [Cloudflare adapter](cloudflare.js) | Sends a multipart request to FLUX.2 Klein 4B, saves images and reuses duplicate requests with the same key for ten minutes |
+| [Cloudflare adapter](cloudflare.js) | Sends a multipart request to FLUX.2 Klein 4B, returns inline image data and briefly reuses repeated requests on one instance |
 | [fal Agent integration](server.js) | Uses conversation IDs for context, response IDs for active tasks and artifact IDs to target earlier results |
 
-**Storage and privacy** — MUSE listens on the local computer only. Cloudflare mode saves uploads and results in `muse-images/`. The selected image goes to Cloudflare when you submit a prompt. In fal mode, attaching a file uploads it to fal storage. Clearing browser history leaves the underlying files in place. Keep `.env` private. Git ignores credentials, local images and dependencies.
+**Storage and privacy** — New Cloudflare images and chats live in IndexedDB in the current browser profile. The server needs no persistent disk. Sign-out leaves local history in place. On shared computers use a private window or select **Studio guide → Clear local history** before signing out. A selected reference goes to Cloudflare on submission. In fal mode, attaching a file sends it to fal storage. Clearing local data does not remove provider data. The 3 MB limit leaves room for base64 encoding inside Vercel's default payload limits.
+
+**Upgrading from the local build** — Download important images before switching. Old `muse-images/` files stay on your computer and old localStorage chats do not migrate automatically. Reattach a downloaded file to resume editing.
 
 ## Testing
 
@@ -149,7 +170,9 @@ MUSE uses a vanilla JavaScript frontend and an Express server. The browser commu
 npm test
 ```
 
-Both tests simulate provider responses and require no credentials.
+Tests require no provider credentials. Provider responses are simulated.
+
+- Access tests cover login, missing configuration, tampered cookies, cross-origin requests, file limits, throttling and logout.
 
 - [Cloudflare test](cloudflare.test.js) checks generation, reference editing, duplicate request handling and quota errors.
 - [fal SDK test](agent.test.js) checks response creation, a pending approval, result extraction and editing by artifact ID.
@@ -171,6 +194,6 @@ The fal test uses simulated responses. The [one-page write-up](Muse-Writeup.pdf)
 | --- | --- |
 | Local preview appears unexpectedly | Confirm `.env` is beside `package.json`, check the selected provider’s variables and restart the server. |
 | Cloudflare returns 401 or 403 | Verify the account ID and the token’s Workers AI permissions. |
-| Cloudflare returns 429 | Wait for the rate limit or daily quota to reset. Check `muse-images/` before repeating a timed-out request. |
+| Cloudflare returns 429 | Wait for the rate limit or daily quota to reset. Retrying a timed-out request can consume more quota. |
 | fal returns 403 for the AGENT preset | Check the key’s preset. Adding Grants → Create to a custom key did not resolve this issue during testing. |
-| A previous image is missing | Use the same browser profile, address and provider. Check that local image files still exist. Remote media links may expire. |
+| A previous image is missing | Use the same browser profile, address and provider. Check whether site data was cleared. Remote media links may expire. |

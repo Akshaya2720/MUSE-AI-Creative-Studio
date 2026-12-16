@@ -7,7 +7,27 @@
     <link rel="stylesheet" href="style.css" />
     <script src="/icons.js"></script>
   </head>
-  <body>
+  <body class="locked">
+    <div id="gate">
+      <div class="cover"><img alt="" id="landscape" /></div>
+      <form id="login">
+        <div class="brand"><span class="mark"></span>Muse</div>
+        <h1>Sign in to your <em>studio</em></h1>
+        <p>Use the login details shared with you.</p>
+        <label for="username">Login ID</label>
+        <input id="username" autocomplete="username" required maxlength="100" />
+        <label for="password">Password</label>
+        <input
+          id="password"
+          type="password"
+          autocomplete="current-password"
+          required
+          maxlength="256"
+        />
+        <button disabled>Sign in <i data-lucide="arrow-right"></i></button>
+        <div role="alert" id="notice">Checking session…</div>
+      </form>
+    </div>
     <aside>
       <div class="brand">
         <span class="mark"></span>Muse<button
@@ -23,6 +43,7 @@
       <h4>Recent chats</h4>
       <nav></nav>
       <button id="help"><i data-lucide="circle-help"></i>Studio guide</button>
+      <button id="logout"><i data-lucide="log-out"></i>Sign out</button>
     </aside>
     <main>
       <header>
@@ -92,6 +113,6 @@
       <article></article>
     </dialog>
     <div role="status" id="toast" hidden></div>
-    <script type="module" src="app.js"></script>
+    <script type="module" src="login.js"></script>
   </body>
 </html>

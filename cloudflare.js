@@ -1,8 +1,5 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import express from "express";
 
-const folder = "muse-images";
 const formats = {
   "1:1": [768, 768],
   "4:5": [640, 800],
@@ -16,12 +13,15 @@ function format(bytes) {
   if (s.startsWith("52494646") && s.endsWith("57454250")) return "webp";
   throw Error("Expected a JPG, PNG or WebP image.");
 }
-async function save(bytes) {
-  const ext = format(bytes),
-    id = randomUUID() + "." + ext;
-  await mkdir(folder, { recursive: true });
-  await writeFile(folder + "/" + id, bytes);
-  return { id, type: "image/" + ext, url: "/images/" + id };
+function mediaFile(bytes) {
+  if (bytes.length > 3 * 1024 * 1024)
+    throw Error("Image exceeds 3 MB. Try a smaller image.");
+  const type = "image/" + format(bytes);
+  return {
+    id: randomUUID(),
+    type,
+    url: "data:" + type + ";base64," + bytes.toString("base64"),
+  };
 }
 async function generate({ prompt, ref, ratio }) {
   if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 5000)
@@ -35,17 +35,17 @@ async function generate({ prompt, ref, ratio }) {
   form.set("height", String(height));
   if (ref) {
     if (
-      typeof ref.id !== "string" ||
-      !/^([a-f0-9-]{36})\.(jpeg|webp|png)$/.test(ref.id)
+      typeof ref.url !== "string" ||
+      !/^data:image\/(jpeg|png|webp);base64,/.test(ref.url)
     )
-      throw Error("Attach an image from this studio.");
-    const bytes = await readFile(folder + "/" + ref.id).catch(() => {
-      throw Error("Reference missing. Upload it again.");
-    });
+      throw Error("Attach a JPG, PNG or WebP from this studio.");
+    const bytes = Buffer.from(ref.url.split(",")[1], "base64");
+    if (bytes.length > 3145728) throw Error("Reference exceeds 3 MB.");
+    const ext = format(bytes);
     form.set(
       "input_image_0",
-      new Blob([bytes], { type: "image/" + format(bytes) }),
-      ref.id,
+      new Blob([bytes], { type: "image/" + ext }),
+      "reference." + ext,
     );
   }
   const url =
@@ -72,12 +72,12 @@ async function generate({ prompt, ref, ratio }) {
       "Cloudflare " +
         response.status +
         " · " +
-        (hint || data?.errors?.[0]?.message || "Request unsuccessful."),
+        (hint || "Request unsuccessful."),
     );
   }
   const image = data?.result?.image ?? data?.image;
   if (typeof image !== "string") throw Error("Cloudflare returned no image.");
-  const media = await save(
+  const media = mediaFile(
     Buffer.from(image.replace(/^data:image\/[^;]+;base64,/, ""), "base64"),
   );
   return {
@@ -88,32 +88,39 @@ async function generate({ prompt, ref, ratio }) {
   };
 }
 export function mountImages(app, upload) {
-  app.use("/images", express.static(folder, { index: false }));
   app.post("/api/upload", upload.single("file"), async (req, res) => {
     if (!req.file) return res.status(400).json({ error: "Select an image." });
-    res.json(await save(req.file.buffer));
+    try {
+      res.json(mediaFile(req.file.buffer));
+    } catch {
+      res.status(400).json({ error: "Choose a JPG, PNG or WebP." });
+    }
   });
   // Share repeated submissions with the same key instead of spending quota twice.
   const tasks = new Map();
   app.post("/api/task", async (req, res) => {
     const { action, key } = req.body || {};
-    if (action !== "create" || typeof key !== "string" || !key)
+    if (
+      action !== "create" ||
+      typeof key !== "string" ||
+      !key ||
+      key.length > 100
+    )
       return res.status(400).json({ error: "Invalid request." });
     if (!tasks.has(key)) {
+      if (tasks.size >= 12) tasks.delete(tasks.keys().next().value);
       tasks.set(key, generate(req.body));
-      setTimeout(() => tasks.delete(key), 600000).unref();
+      setTimeout(() => tasks.delete(key), 90000).unref();
     }
     try {
       res.json(await tasks.get(key));
     } catch (e) {
       tasks.delete(key);
-      res
-        .status(502)
-        .json({
-          error: String(e.message)
-            .replaceAll(process.env.CLOUDFLARE_API_TOKEN, "[hidden]")
-            .slice(0, 250),
-        });
+      res.status(502).json({
+        error: String(e.message)
+          .replaceAll(process.env.CLOUDFLARE_API_TOKEN, "[hidden]")
+          .slice(0, 250),
+      });
     }
   });
 }

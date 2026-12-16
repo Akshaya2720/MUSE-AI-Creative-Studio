@@ -1,7 +1,7 @@
 import express from "express";
 import multer from "multer";
 import { createFalClient } from "@fal-ai/client";
-import { fileURLToPath } from "node:url";
+import { protect, generationLimit } from "./auth.js";
 
 const app = express();
 import { mountImages } from "./cloudflare.js";
@@ -14,40 +14,43 @@ const live = cloud
   : Boolean(process.env.FAL_KEY?.trim());
 const client = createFalClient();
 const api = client.agent.responses;
-const upload = multer({ limits: { files: 1, fileSize: 10 * 1024 * 1024 } });
+const upload = multer({ limits: { files: 1, fileSize: 3 * 1024 * 1024 } });
 app.use((req, res, next) => {
-  // Local, single-owner workspace. Reject cross-site submissions and DNS rebinding.
   if (
-    !["localhost", "127.0.0.1"].includes(req.hostname) ||
-    (req.headers.origin && req.headers.origin !== "http://" + req.headers.host)
+    (!process.env.VERCEL &&
+      !["localhost", "127.0.0.1"].includes(req.hostname)) ||
+    (req.headers.origin &&
+      req.headers.origin !==
+        (process.env.VERCEL ? "https://" : "http://") + req.headers.host)
   )
     return res.sendStatus(403);
   res.set("X-Content-Type-Options", "nosniff");
   next();
 });
 app.use(express.static("public"));
+app.get("/", (_, res) => res.redirect("/index.html"));
 app.get("/icons.js", (_, res) =>
-  res.sendFile(
-    fileURLToPath(
-      new URL("./node_modules/lucide/dist/umd/lucide.min.js", import.meta.url),
-    ),
-  ),
+  res.sendFile("node_modules/lucide/dist/umd/lucide.min.js", {
+    root: process.cwd(),
+  }),
 );
+protect(app);
 app.get("/api/config", (_, res) => res.json({ live, cloud }));
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "no-store");
   if (!live)
-    return res
-      .status(503)
-      .json({
-        error: cloud
-          ? "Configure Workers AI in .env."
-          : "Add FAL_KEY in .env and restart MUSE.",
-      });
+    return res.status(503).json({
+      error: cloud
+        ? "Configure Workers AI in .env."
+        : "Add FAL_KEY in .env and restart MUSE.",
+    });
   if (req.get("X-Muse") !== "1") return res.sendStatus(403);
   next();
 });
-app.use(express.json({ limit: "64kb" }));
+app.use(express.json({ limit: cloud ? "4250kb" : "64kb" }));
+app.post("/api/task", (req, res, next) =>
+  req.body?.action === "create" ? generationLimit(req, res, next) : next(),
+);
 if (cloud) mountImages(app, upload);
 else {
   app.post("/api/upload", upload.single("file"), async (req, res) => {
@@ -60,7 +63,7 @@ else {
     )
       return res
         .status(400)
-        .json({ error: "Choose JPG, PNG, WebP or MP4 up to 10 MB." });
+        .json({ error: "Choose JPG, PNG, WebP or MP4 up to 3 MB." });
     const url = await client.storage.upload(
       new File([f.buffer], f.originalname, { type: f.mimetype }),
     );
@@ -133,27 +136,28 @@ else {
   });
 }
 app.use((err, req, res, next) => {
-  const code = err.status || err.statusCode || 502;
-  const error =
-    err instanceof multer.MulterError
-      ? "Select one file under 10 MB."
-      : {
-          401: "Check FAL_KEY and restart.",
-          403: "Check AGENT permissions.",
-          402: "Check your fal credit balance.",
+  if (err instanceof multer.MulterError || err.status === 413)
+    return res.status(413).json({ error: "Use one file up to 3 MB." });
+  if (err.status === 400)
+    return res.status(400).json({ error: "Invalid request." });
+  res
+    .status(502)
+    .json({
+      error:
+        {
+          401: "Check provider credentials.",
+          403: "Check provider permissions.",
+          402: "Check provider credits.",
           429: "Rate limit reached. Retry later.",
-        }[code] ||
-        String(err.message || "Connection failed")
-          .replaceAll(process.env.FAL_KEY || "unused", "[hidden]")
-          .slice(0, 300);
-  res.status(code >= 400 && code <= 599 ? code : 502).json({ error });
+        }[err.status] || "Request failed. Try again later.",
+    });
 });
-export const server = app.listen(
-  Number(process.env.PORT || 3000),
-  "127.0.0.1",
-  () =>
-    console.log(
-      "MUSE http://127.0.0.1:" + (process.env.PORT || 3000),
-      live ? (cloud ? "Cloudflare Workers AI" : "fal") : "local preview",
-    ),
-);
+export default app;
+export const server = process.env.VERCEL
+  ? null
+  : app.listen(Number(process.env.PORT || 3000), "127.0.0.1", () =>
+      console.log(
+        "MUSE http://127.0.0.1:" + (process.env.PORT || 3000),
+        live ? (cloud ? "Cloudflare Workers AI" : "fal") : "local preview",
+      ),
+    );

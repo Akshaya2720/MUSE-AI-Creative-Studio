@@ -1,3 +1,5 @@
+import { configure, login } from "./testHelper.js";
+configure();
 import test from "node:test";
 import assert from "node:assert/strict";
 test("fal SDK through local routes with intercepted provider transport", async (t) => {
@@ -63,12 +65,13 @@ test("fal SDK through local routes with intercepted provider transport", async (
   });
   if (!server.listening)
     await new Promise((resolve) => server.once("listening", resolve));
+  const cookie = await login(http, "http://127.0.0.1:" + server.address().port);
   async function call(action, extra = {}) {
     const r = await http(
       "http://127.0.0.1:" + server.address().port + "/api/task",
       {
         method: "POST",
-        headers: { "content-type": "application/json", "x-muse": "1" },
+        headers: { cookie, "content-type": "application/json", "x-muse": "1" },
         body: JSON.stringify({
           action,
           id: "r",

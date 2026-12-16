@@ -32,7 +32,9 @@ function modal(title, ...nodes) {
 $("#close").onclick = () => dialog.close();
 $("#toggle").onclick = $("#closeNav").onclick = () =>
   document.body.classList.toggle("hide");
-const { live, cloud } = await fetch("/api/config").then((r) => r.json());
+import { config } from "./login.js";
+import { historyStore } from "./history.js";
+const { live, cloud } = config;
 $("#mode").textContent = live
   ? cloud
     ? "Workers AI"
@@ -58,15 +60,19 @@ $("#help").onclick = $("#mode").onclick = () =>
     ),
     el(
       "p",
-      "History lives in this browser. Clearing it does not delete files in muse-images or on remote services.",
+      "History stays in this browser after sign-out. Clear it before leaving a shared computer. This does not delete provider data.",
     ),
-    button("Clear local history", () => {
+    button("Clear local history", async () => {
       if (
         confirm(
           "Remove this mode’s local history? Running tasks will continue on the server.",
         )
       ) {
-        localStorage.removeItem(storage);
+        try {
+          await historyStore(storage, []);
+        } catch {
+          return toast("Cannot clear history in this browser.");
+        }
         location.reload();
       }
     }),
@@ -83,19 +89,19 @@ if (cloud && live) {
   $("#subtitle").textContent =
     "Describe an image or attach a photo to edit with FLUX.2.";
 }
-const storage = "muse-v2-" + cloud + live;
+const storage = "muse-v3-" + cloud + live;
 let chats = [],
   current,
   reference,
   offset = 0;
 try {
-  chats = JSON.parse(localStorage.getItem(storage) || "[]");
+  chats = (await historyStore(storage)) || [];
 } catch {
   toast("History is unavailable.");
 }
-function save() {
+async function save() {
   try {
-    localStorage.setItem(storage, JSON.stringify(chats));
+    await historyStore(storage, chats);
   } catch {
     toast("Browser storage full. New changes may be lost.");
   }
@@ -208,7 +214,15 @@ async function request(path, body) {
     },
     body: file ? body : JSON.stringify(body),
   });
-  const data = await r.json();
+  if (r.status === 401) {
+    location.reload();
+    throw Error("Session expired.");
+  }
+  const data = await r
+    .json()
+    .catch(() => ({
+      error: "Request interrupted. Check the file size and try again.",
+    }));
   if (!r.ok) throw Error(data.error || "Request failed");
   return data;
 }
@@ -231,7 +245,7 @@ $("#add").onclick = () => {
         let m;
         if (file.files.length) {
           const f = file.files[0];
-          if (f.size > 10485760) throw Error("10 MB maximum.");
+          if (f.size > 3145728) throw Error("3 MB maximum.");
           const form = new FormData();
           form.append("file", f);
           m = await request("upload", form);
@@ -261,8 +275,8 @@ $("#add").onclick = () => {
     el(
       "p",
       cloud
-        ? "Choose a JPG, PNG or WebP up to 10 MB. Sending a prompt shares the image with Cloudflare."
-        : "Upload a JPG, PNG, WebP or MP4 up to 10 MB to fal, or paste a public media link.",
+        ? "Choose a JPG, PNG or WebP up to 3 MB. Sending a prompt shares the image with Cloudflare."
+        : "Upload a JPG, PNG, WebP or MP4 up to 3 MB to fal, or paste a public media link.",
     ),
     file,
     url,
@@ -569,8 +583,7 @@ choose(chats[0]);
 for (const c of chats) {
   const t = c.turns.at(-1);
   if (cloud && active(t)) {
-    t.issue =
-      "A request was interrupted. Check muse-images before retrying to avoid duplicate usage.";
+    t.issue = "A request was interrupted. Retrying can use additional quota.";
     render();
   } else if (active(t) && !t.issue && t.request)
     run(

@@ -1,6 +1,8 @@
+import { configure, login } from "./testHelper.js";
+configure();
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rm } from "node:fs/promises";
+
 test("Cloudflare image request, reference edit, repeat protection and quota error", async (t) => {
   Object.assign(process.env, {
     PORT: "0",
@@ -10,7 +12,6 @@ test("Cloudflare image request, reference edit, repeat protection and quota erro
     FAL_KEY: "must-not-use",
   });
   const real = globalThis.fetch,
-    files = [],
     calls = [];
   globalThis.fetch = async (url, opts) => {
     assert.ok(
@@ -34,15 +35,15 @@ test("Cloudflare image request, reference edit, repeat protection and quota erro
   t.after(async () => {
     globalThis.fetch = real;
     server.close();
-    for (const f of files) await rm("muse-images/" + f, { force: true });
   });
   if (!server.listening) await new Promise((r) => server.once("listening", r));
   const base = "http://127.0.0.1:" + server.address().port;
+  const cookie = await login(real, base);
   const call = async (key, ref) =>
     (
       await real(base + "/api/task", {
         method: "POST",
-        headers: { "X-Muse": "1", "Content-Type": "application/json" },
+        headers: { cookie, "X-Muse": "1", "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "create",
           prompt: "lavender",
@@ -53,11 +54,11 @@ test("Cloudflare image request, reference edit, repeat protection and quota erro
       })
     ).json();
   const first = (await call("one")).media[0];
-  files.push(first.id);
-  assert.equal((await real(base + first.url)).status, 200);
+
+  assert.match(first.url, /^data:image\/png;base64,/);
   assert.equal((await call("one")).media[0].id, first.id);
   const edit = (await call("two", first)).media[0];
-  files.push(edit.id);
+  assert.ok(edit.url);
   assert.equal(calls[1].get("width"), "640");
   assert.equal(calls[1].get("input_image_0").type, "image/png");
   assert.match((await call("three")).error, /quota/);
